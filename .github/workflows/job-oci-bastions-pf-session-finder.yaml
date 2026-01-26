@@ -120,7 +120,7 @@ jobs:
 
                   # Get the full session details
                   echo "Fetching session details for: $SESSION_ID"
-                  SESSION_DETAILS=$(oci bastion session get --session-id "$SESSION_ID"
+                  SESSION_DETAILS=$(oci bastion session get --session-id "$SESSION_ID")
 
                   # Extract SSH command from session metadata
                   SSH_COMMAND=$(echo "$SESSION_DETAILS" | jq -r '.data["ssh-metadata"]["command"]')
