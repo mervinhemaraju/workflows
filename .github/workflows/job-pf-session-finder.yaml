@@ -15,13 +15,13 @@ on:
 
             target_ssh_port:
                 description: "Target SSH Port (e.g., 6443)"
-                required: true
+                required: false
                 type: string
                 default: "6443"
 
             target_cloud_region:
                 description: "Target OCI Cloud Region (e.g., af-johannesburg-1)"
-                required: true
+                required: false
                 type: string
                 default: "af-johannesburg-1"
 
