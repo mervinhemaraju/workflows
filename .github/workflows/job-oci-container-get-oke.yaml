@@ -49,7 +49,6 @@ jobs:
 
             # Get OKE Details
             - name: Find The OKE Cluster ID and Private IP
-              id: find-cluster
               run: |
 
                   echo "Searching for OKE cluster named '${{ inputs.oke_cluster_name }}'..."
