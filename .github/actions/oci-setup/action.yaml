@@ -5,6 +5,26 @@ inputs:
   cloud_account_name:
     description: "Cloud Account Name (e.g., HELIOS)"
     required: true
+  
+  cluster_id:
+    description: 'Cluster ID is needed if generate_kubeconfig is true'
+    required: false
+    default: ''
+  
+  install_kubectl:
+    description: 'Install kubectl'
+    required: false
+    default: 'false'
+  
+  generate_kubeconfig:
+    description: 'Generate kubeconfig'
+    required: false
+    default: 'false'
+  
+  setup_ssh_keys:
+    description: 'Setup SSH Keys'
+    required: false
+    default: 'false'
 
 outputs:
   compartment_id:
@@ -117,3 +137,44 @@ runs:
       shell: bash
       run: |
         oci --version
+    
+    # Install kubectl
+    - name: Install kubectl
+      if: inputs.install_kubectl == 'true'
+      uses: azure/setup-kubectl@v3
+      with:
+          version: "v1.28.0"
+
+    # Generate OKE Kubeconfig
+    - name: Generate OKE Kubeconfig
+      if: inputs.generate_kubeconfig == 'true'
+      shell: bash
+      run: |
+        echo "Generating kubeconfig for cluster..."
+        mkdir -p $HOME/.kube
+
+        oci ce cluster create-kubeconfig \
+            --cluster-id ${{ inputs.cluster_id }} \
+            --file $HOME/.kube/config \
+            --region ${{ steps.setup_oci.outputs.region }} \
+            --token-version 2.0.0
+
+        echo "✓ Kubeconfig generated successfully."
+
+        echo "Updating server URL to localhost..."
+        yq eval '.clusters[0].cluster.server = "https://127.0.0.1:6443"' -i $HOME/.kube/config
+
+        echo "Setting up kubeconfig permissions..."
+        oci setup repair-file-permissions --file /home/runner/.oci/config
+
+    # Setup SSH Keys
+    - name: "Setup SSH Keys"
+      if: inputs.setup_ssh_keys == 'true'
+      shell: bash
+      run: |
+        mkdir -p ~/.oci
+        COMPUTE_PRIVATE_KEY_PATH=~/.oci/oci_compute_private_key.pem
+
+        echo "${{ steps.doppler_oci.outputs.OCI_COMPUTE_KEY_PRIVATE }}" > $COMPUTE_PRIVATE_KEY_PATH
+
+        chmod 600 ~/.oci/oci_compute_private_key.pem
