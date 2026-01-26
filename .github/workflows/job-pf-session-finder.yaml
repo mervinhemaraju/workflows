@@ -55,7 +55,7 @@ jobs:
             # This composite action sets up OCI CLI and creates outputs
             - name: Setup OCI Tools
               id: setup_oci
-              uses: ./.github/workflows/oci/configs/steps-setup.yaml
+              uses: ./.github/actions/steps-setup.yaml
               with:
                   cloud_account_name: ${{ inputs.cloud_account_name }}
 
