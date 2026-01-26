@@ -52,7 +52,7 @@ jobs:
             # This composite action sets up OCI CLI and creates outputs
             - name: Setup OCI Tools
               id: setup_oci
-              uses: mervinhemaraju/workflows/.github/actions/oci-setup@feature/setup
+              uses: mervinhemaraju/workflows/.github/actions/oci-setup@main
               with:
                   cloud_account_name: ${{ inputs.cloud_account_name }}
 
