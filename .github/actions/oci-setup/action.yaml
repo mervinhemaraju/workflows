@@ -113,7 +113,7 @@ runs:
         chmod 600 ~/.oci/oci_api_key.pem
         chmod 600 ~/.oci/oci_compute_public_key.pem
 
-        echo "[OCI-${{ inputs.cloud_account_name }}]" > ~/.oci/config
+        echo "[DEFAULT]" > ~/.oci/config
         echo "user=${{ steps.get_account_config.outputs.user_ocid }}" >> ~/.oci/config
         echo "fingerprint=${{ steps.doppler_oci.outputs.OCI_API_FINGERPRINT }}" >> ~/.oci/config
         echo "key_file=$KEY_PATH" >> ~/.oci/config
@@ -157,7 +157,6 @@ runs:
             --cluster-id ${{ inputs.cluster_id }} \
             --file $HOME/.kube/config \
             --region ${{ steps.get_account_config.outputs.region }} \
-            --profile "OCI-${{ inputs.cloud_account_name }}" \
             --token-version 2.0.0
 
         echo "✓ Kubeconfig generated successfully."

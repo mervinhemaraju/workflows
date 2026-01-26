@@ -64,7 +64,6 @@ jobs:
 
                   ID=$(oci bastion bastion list \
                       --bastion-lifecycle-state "ACTIVE" \
-                      --profile "OCI-${{ inputs.cloud_account_name }}" \
                       --compartment-id "$COMPARTMENT_ID" \
                       --all \
                       | jq -r '.data[0]["id"]')
@@ -87,7 +86,6 @@ jobs:
               id: get_bastion_session_id
               run: |
                   EXISTING_SESSION=$(oci bastion session list --session-lifecycle-state "ACTIVE" \
-                      --profile "OCI-${{ inputs.cloud_account_name }}" \
                       --bastion-id "${{ steps.get_bastion_id.outputs.id }}" \
                       --all | jq -r '.data[] | select(.["target-resource-details"]["target-resource-private-ip-address"] == "${{ inputs.target_ssh_ip_address }}" and (.["target-resource-details"]["target-resource-port"] | tostring) == "${{ inputs.target_ssh_port }}") | .id' | head -n 1)
 
@@ -102,8 +100,7 @@ jobs:
                       --target-port "${{ inputs.target_ssh_port }}" \
                       --session-ttl 10800 \
                       --wait-for-state "SUCCEEDED" \
-                      --wait-for-state "FAILED" \
-                      --profile "OCI-${{ inputs.cloud_account_name }}")
+                      --wait-for-state "FAILED")
                       
                       SESSION_ID=$(echo "$NEW_SESSION" | jq -r '.data.resources[0].identifier')
                       echo "Created new session: $SESSION_ID"
@@ -123,7 +120,7 @@ jobs:
 
                   # Get the full session details
                   echo "Fetching session details for: $SESSION_ID"
-                  SESSION_DETAILS=$(oci bastion session get --session-id "$SESSION_ID" --profile "OCI-${{ inputs.cloud_account_name }}")
+                  SESSION_DETAILS=$(oci bastion session get --session-id "$SESSION_ID"
 
                   # Extract SSH command from session metadata
                   SSH_COMMAND=$(echo "$SESSION_DETAILS" | jq -r '.data["ssh-metadata"]["command"]')
