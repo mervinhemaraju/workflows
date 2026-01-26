@@ -16,11 +16,11 @@ on:
         outputs:
             cluster_id:
                 description: "OKE Cluster ID"
-                value: ${{ jobs.find-cluster.outputs.cluster_id }}
+                value: ${{ jobs.find-cluster-details.outputs.cluster_id }}
 
             cluster_private_ip:
                 description: "OKE Cluster Private IP"
-                value: ${{ jobs.find-cluster.outputs.cluster_private_ip }}
+                value: ${{ jobs.find-cluster-details.outputs.cluster_private_ip }}
 
         secrets:
             DOPPLER_TOKEN:
@@ -28,7 +28,7 @@ on:
                 required: true
 
 jobs:
-    find-cluster:
+    find-cluster-details:
         name: Find The OKE Cluster ID and Private IP
         runs-on: [ubuntu-latest]
         environment: production
@@ -49,6 +49,7 @@ jobs:
 
             # Get OKE Details
             - name: Find The OKE Cluster ID and Private IP
+              id: find-cluster
               run: |
 
                   echo "Searching for OKE cluster named '${{ inputs.oke_cluster_name }}'..."
