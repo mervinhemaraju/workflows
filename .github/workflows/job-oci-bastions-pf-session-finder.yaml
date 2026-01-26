@@ -59,6 +59,7 @@ jobs:
               with:
                   cloud_account_name: ${{ inputs.cloud_account_name }}
 
+            # Get a Bastion Host ID
             - name: "Get a Bastion Host ID"
               id: get_bastion_id
               run: |
@@ -84,7 +85,54 @@ jobs:
                   # Add the ID to the GitHub output
                   echo "id=$ID" >> $GITHUB_OUTPUT
 
-            # Print the Bastion ID
-            - name: "Print Bastion ID"
+            # Get or Create an Active Session From Bastion
+            - name: "Get or Create an Active Session From Bastion"
+              id: get_bastion_session_id
               run: |
-                  echo "Bastion ID: ${{ steps.get_bastion_id.outputs.id }}"
+                  EXISTING_SESSION=$(oci bastion session list --session-lifecycle-state "ACTIVE" \
+                      --profile "OCI-${{ inputs.cloud_account_name }}" \
+                      --bastion-id "${{ steps.get_bastion_id.outputs.id }}" \
+                      --all | jq -r '.data[] | select(.["target-resource-details"]["target-resource-private-ip-address"] == "${{ inputs.target_ssh_ip_address }}" and (.["target-resource-details"]["target-resource-port"] | tostring) == "${{ inputs.target_ssh_port }}") | .id' | head -n 1)
+
+                  if [ -z "$EXISTING_SESSION" ] || [ "$EXISTING_SESSION" = "null" ]; then
+                      echo "No active session found. Creating new session..."
+                      
+                      NEW_SESSION=$(oci bastion session create-port-forwarding \
+                      --bastion-id "${{ steps.get_bastion_id.outputs.id }}" \
+                      --display-name "gha-session-pf-$(date +%s)" \
+                      --ssh-public-key-file "$HOME/.oci/oci_compute_public_key.pem" \
+                      --target-private-ip "${{ inputs.target_ssh_ip_address }}" \
+                      --target-port "${{ inputs.target_ssh_port }}" \
+                      --session-ttl 10800 \
+                      --wait-for-state "SUCCEEDED" \
+                      --wait-for-state "FAILED" \
+                      --profile "OCI-${{ inputs.cloud_account_name }}")
+                      
+                      SESSION_ID=$(echo "$NEW_SESSION" | jq -r '.data.resources[0].identifier')
+                      echo "Created new session: $SESSION_ID"
+                  else
+                      echo "Found existing active session"
+                      SESSION_ID="$EXISTING_SESSION"
+                      echo "Using existing session: $SESSION_ID"
+                  fi
+
+                  echo "session_id=$SESSION_ID" >> $GITHUB_OUTPUT
+
+            # Get Session Details and Extract Target IP
+            - name: "Get Session Details and Extract Target IP"
+              id: get_session_details
+              run: |
+                  SESSION_ID="${{ steps.get_bastion_session_id.outputs.session_id }}"
+
+                  # Get the full session details
+                  echo "Fetching session details for: $SESSION_ID"
+                  SESSION_DETAILS=$(oci bastion session get --session-id "$SESSION_ID" --profile "OCI-${{ inputs.cloud_account_name }}")
+
+                  # Extract SSH command from session metadata
+                  SSH_COMMAND=$(echo "$SESSION_DETAILS" | jq -r '.data["ssh-metadata"]["command"]')
+
+                  # Replace placeholders
+                  SSH_COMMAND=$(echo "$SSH_COMMAND" | sed "s|<privateKey>|$HOME/.oci/oci_compute_private_key.pem|g")
+                  SSH_COMMAND=$(echo "$SSH_COMMAND" | sed "s|<localPort>|6443|g")
+
+                  echo "ssh_command=$SSH_COMMAND" >> $GITHUB_OUTPUT
