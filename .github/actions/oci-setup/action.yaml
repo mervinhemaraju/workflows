@@ -8,6 +8,7 @@ inputs:
 
 runs:
   using: "composite"
+
   steps:
     - name: "Authenticate to Doppler OCI Repo"
       uses: dopplerhq/secrets-fetch-action@v1.3.0
