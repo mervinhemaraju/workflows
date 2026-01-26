@@ -1,0 +1,69 @@
+name: Retrieve OCI Container OKE Detais
+
+on:
+    workflow_call:
+        inputs:
+            cloud_account_name:
+                description: "Cloud Account Name (e.g., HELIOS)"
+                required: true
+                type: string
+
+            oke_cluster_name:
+                description: "OKE Cluster Name (e.g., oke-cluster-1)"
+                required: true
+                type: string
+
+        outputs:
+            cluster_id:
+                description: "OKE Cluster ID"
+                value: ${{ jobs.find-cluster.outputs.cluster_id }}
+
+            cluster_private_ip:
+                description: "OKE Cluster Private IP"
+                value: ${{ jobs.find-cluster.outputs.cluster_private_ip }}
+
+        secrets:
+            DOPPLER_TOKEN:
+                description: "Doppler token for accessing secrets"
+                required: true
+
+jobs:
+    find-cluster:
+        name: Find The OKE Cluster ID and Private IP
+        runs-on: [ubuntu-latest]
+        environment: production
+
+        steps:
+            # Setup OCI
+            - name: "Setup OCI"
+              id: setup_oci
+              uses: mervinhemaraju/workflows/.github/actions/oci-setup@feature/setup
+              with:
+                  cloud_account_name: ${{ inputs.cloud_account_name }}
+
+            # Get OKE Details
+            - name: Find The OKE Cluster ID and Private IP
+              id: find-cluster
+              run: |
+
+                  echo "Searching for OKE cluster named '${{ inputs.oke_cluster_name }}'..."
+
+                  CLUSTER_DATA=$(oci ce cluster list \
+                      --compartment-id ${{ steps.setup_oci.outputs.compartment_id }} \
+                      --lifecycle-state ACTIVE \
+                      --all \
+                      --query "data[?name=='${{ inputs.oke_cluster_name }}'] | [0]" \
+                      --output json)
+
+                  if [ -z "$CLUSTER_DATA" ] || [ "$CLUSTER_DATA" == "null" ]; then
+                      echo "Error: No OKE cluster named '${{ inputs.oke_cluster_name }}' found"
+                      exit 1
+                  fi
+
+                  CLUSTER_ID=$(echo "$CLUSTER_DATA" | jq -r '.id')
+                  CLUSTER_PRIVATE_IP=$(echo "$CLUSTER_DATA" | jq -r '.endpoints["private-endpoint"]' | sed 's|https://||' | sed 's|:6443||')
+
+                  echo "Found OKE cluster '${{ inputs.oke_cluster_name }}'"
+
+                  echo "cluster_id=$CLUSTER_ID" >> $GITHUB_OUTPUT
+                  echo "cluster_private_ip=$CLUSTER_PRIVATE_IP" >> $GITHUB_OUTPUT
