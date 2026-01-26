@@ -59,9 +59,32 @@ jobs:
               with:
                   cloud_account_name: ${{ inputs.cloud_account_name }}
 
-            # Access the outputs from the composite action steps
-            - name: Show OCI Configuration
+            - name: "Get a Bastion Host ID"
+              id: get_bastion_id
               run: |
-                  echo "Compartment ID: ${{ steps.setup_oci.outputs.compartment_id }}"
-                  echo "Region: ${{ steps.setup_oci.outputs.region }}"
-                  oci --version
+                  COMPARTMENT_ID=${{ steps.setup_oci.outputs.compartment_id }}
+
+                  ID=$(oci bastion bastion list \
+                      --bastion-lifecycle-state "ACTIVE" \
+                      --profile "OCI-${{ inputs.cloud_account_name }}" \
+                      --compartment-id "$COMPARTMENT_ID" \
+                      --all \
+                      | jq -r '.data[0]["id"]')
+
+                  # Echo the ID for debugging
+                  echo "Found Bastion ID: $ID"
+
+                  # Validate bastion ID
+                  if [ -z "$ID" ] || [ "$ID" = "null" ]; then
+                      echo "Error: No active bastion found in the specified compartment"
+                      echo "Please verify there is an active bastion in the compartment."
+                      exit 1
+                  fi
+
+                  # Add the ID to the GitHub output
+                  echo "id=$ID" >> $GITHUB_OUTPUT
+
+            # Print the Bastion ID
+            - name: "Print Bastion ID"
+              run: |
+                  echo "Bastion ID: ${{ steps.get_bastion_id.outputs.id }}"

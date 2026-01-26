@@ -1,5 +1,5 @@
-name: "Install OCI Tools"
-description: "Install OCI CLI and configure authentication"
+name: "Retrieve OCI Configurations"
+description: "Retrieve OCI configurations from Doppler and install OCI CLI."
 
 inputs:
   cloud_account_name:
@@ -24,6 +24,8 @@ runs:
   using: "composite"
 
   steps:
+
+    # Authenticate to Doppler OCI Repo
     - name: "Authenticate to Doppler OCI Repo"
       uses: dopplerhq/secrets-fetch-action@v1.3.0
       id: doppler_oci
@@ -32,6 +34,7 @@ runs:
         doppler-project: cloud-oci-creds
         doppler-config: prd
 
+    # Determine Cloud Account configurations
     - name: "Determine Cloud Account configurations"
       id: get_account_config
       shell: bash
@@ -76,6 +79,7 @@ runs:
         echo "user_ocid=$USER_OCID" >> $GITHUB_OUTPUT
         echo "tenancy_ocid=$TENANCY_OCID" >> $GITHUB_OUTPUT
 
+    # Setup OCI Config File
     - name: "Setup OCI Config File"
       shell: bash
       run: |
@@ -98,6 +102,7 @@ runs:
 
         chmod 600 ~/.oci/config
 
+    # Install OCI CLI
     - name: Install OCI CLI
       shell: bash
       run: |
@@ -106,3 +111,9 @@ runs:
         chmod +x install.sh
         ./install.sh --accept-all-defaults
         echo "$HOME/bin" >> $GITHUB_PATH
+
+    # Verify OCI CLI installation
+    - name: Verify OCI CLI installation
+      shell: bash
+      run: |
+        oci --version
