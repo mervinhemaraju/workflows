@@ -6,6 +6,20 @@ inputs:
     description: "Cloud Account Name (e.g., HELIOS)"
     required: true
 
+outputs:
+  compartment_id:
+    description: "OCI Compartment ID"
+    value: ${{ steps.get_account_config.outputs.compartment_id }}
+  region:
+    description: "OCI Region"
+    value: ${{ steps.get_account_config.outputs.region }}
+  user_ocid:
+    description: "OCI User OCID"
+    value: ${{ steps.get_account_config.outputs.user_ocid }}
+  tenancy_ocid:
+    description: "OCI Tenancy OCID"
+    value: ${{ steps.get_account_config.outputs.tenancy_ocid }}
+
 runs:
   using: "composite"
 
