@@ -156,7 +156,8 @@ runs:
         oci ce cluster create-kubeconfig \
             --cluster-id ${{ inputs.cluster_id }} \
             --file $HOME/.kube/config \
-            --region ${{ steps.setup_oci.outputs.region }} \
+            --region ${{ steps.get_account_config.outputs.region }} \
+            --profile "OCI-${{ inputs.cloud_account_name }}" \
             --token-version 2.0.0
 
         echo "✓ Kubeconfig generated successfully."
