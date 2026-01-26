@@ -1,0 +1,67 @@
+name: Retrieve OCI Bastion Session ID By Port Forwarding
+
+on:
+    workflow_call:
+        inputs:
+            cloud_account_name:
+                description: "Cloud Account Name (e.g., HELIOS)"
+                required: true
+                type: string
+
+            target_ssh_ip_address:
+                description: "Target SSH Server/Cluster IP Address (e.g., 192.168.1.1)"
+                required: true
+                type: string
+
+            target_ssh_port:
+                description: "Target SSH Port (e.g., 6443)"
+                required: true
+                type: string
+                default: "6443"
+
+            target_cloud_region:
+                description: "Target OCI Cloud Region (e.g., af-johannesburg-1)"
+                required: true
+                type: string
+                default: "af-johannesburg-1"
+
+        outputs:
+            session_id:
+                description: "Bastion session ID"
+                value: ${{ jobs.session-finder.outputs.session_id }}
+
+            ssh_command:
+                description: "SSH command for connection"
+                value: ${{ jobs.session-finder.outputs.ssh_command }}
+
+        secrets:
+            DOPPLER_TOKEN:
+                description: "Doppler token for accessing secrets"
+                required: true
+
+jobs:
+    session-finder:
+        name: Retrieve OCI Session ID
+        runs-on: [ubuntu-latest]
+        environment: production
+
+        env:
+            DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
+
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v4
+
+            # This composite action sets up OCI CLI and creates outputs
+            - name: Setup OCI Tools
+              id: setup_oci
+              uses: ./.github/workflows/oci/configs/steps-setup.yaml
+              with:
+                  cloud_account_name: ${{ inputs.cloud_account_name }}
+
+            # Access the outputs from the composite action steps
+            - name: Show OCI Configuration
+              run: |
+                  echo "Compartment ID: ${{ steps.setup_oci.outputs.compartment_id }}"
+                  echo "Region: ${{ steps.setup_oci.outputs.region }}"
+                  oci --version
