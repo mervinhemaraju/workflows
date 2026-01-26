@@ -33,6 +33,9 @@ jobs:
         runs-on: [ubuntu-latest]
         environment: production
 
+        env:
+            DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
+
         steps:
             # Setup OCI
             - name: "Setup OCI"
