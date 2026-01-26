@@ -1,0 +1,180 @@
+name: "Retrieve OCI Configurations"
+description: "Retrieve OCI configurations from Doppler and install OCI CLI."
+
+inputs:
+  cloud_account_name:
+    description: "Cloud Account Name (e.g., HELIOS)"
+    required: true
+  
+  cluster_id:
+    description: 'Cluster ID is needed if generate_kubeconfig is true'
+    required: false
+    default: ''
+  
+  install_kubectl:
+    description: 'Install kubectl'
+    required: false
+    default: 'false'
+  
+  generate_kubeconfig:
+    description: 'Generate kubeconfig'
+    required: false
+    default: 'false'
+  
+  setup_ssh_keys:
+    description: 'Setup SSH Keys'
+    required: false
+    default: 'false'
+
+outputs:
+  compartment_id:
+    description: "OCI Compartment ID"
+    value: ${{ steps.get_account_config.outputs.compartment_id }}
+  region:
+    description: "OCI Region"
+    value: ${{ steps.get_account_config.outputs.region }}
+  user_ocid:
+    description: "OCI User OCID"
+    value: ${{ steps.get_account_config.outputs.user_ocid }}
+  tenancy_ocid:
+    description: "OCI Tenancy OCID"
+    value: ${{ steps.get_account_config.outputs.tenancy_ocid }}
+
+runs:
+  using: "composite"
+
+  steps:
+
+    # Authenticate to Doppler OCI Repo
+    - name: "Authenticate to Doppler OCI Repo"
+      uses: dopplerhq/secrets-fetch-action@v1.3.0
+      id: doppler_oci
+      with:
+        doppler-token: ${{ env.DOPPLER_TOKEN }}
+        doppler-project: cloud-oci-creds
+        doppler-config: prd
+
+    # Determine Cloud Account configurations
+    - name: "Determine Cloud Account configurations"
+      id: get_account_config
+      shell: bash
+      run: |
+        CLOUD_ACCOUNT="${{ inputs.cloud_account_name }}"
+
+        case "$CLOUD_ACCOUNT" in
+          "HELIOS")
+            COMPARTMENT_ID="${{ steps.doppler_oci.outputs.OCI_HELIOS_COMPARTMENT_PRODUCTION_ID }}"
+            USER_OCID="${{ steps.doppler_oci.outputs.OCI_HELIOS_USER_OCID }}"
+            TENANCY_OCID="${{ steps.doppler_oci.outputs.OCI_HELIOS_TENANCY_OCID }}"
+            REGION="af-johannesburg-1"
+            ;;
+          "ZEUS")
+            COMPARTMENT_ID="${{ steps.doppler_oci.outputs.OCI_ZEUS_COMPARTMENT_PRODUCTION_ID }}"
+            USER_OCID="${{ steps.doppler_oci.outputs.OCI_ZEUS_USER_OCID }}"
+            TENANCY_OCID="${{ steps.doppler_oci.outputs.OCI_ZEUS_TENANCY_OCID }}"
+            REGION="af-johannesburg-1"
+            ;;
+          "POSEIDON")
+            COMPARTMENT_ID="${{ steps.doppler_oci.outputs.OCI_POSEIDON_COMPARTMENT_PRODUCTION_ID }}"
+            USER_OCID="${{ steps.doppler_oci.outputs.OCI_POSEIDON_USER_OCID }}"
+            TENANCY_OCID="${{ steps.doppler_oci.outputs.OCI_POSEIDON_TENANCY_OCID }}"
+            REGION="uk-london-1"
+            ;;
+          "GAIA")
+            COMPARTMENT_ID="${{ steps.doppler_oci.outputs.OCI_GAIA_COMPARTMENT_PRODUCTION_ID }}"
+            USER_OCID="${{ steps.doppler_oci.outputs.OCI_GAIA_USER_OCID }}"
+            TENANCY_OCID="${{ steps.doppler_oci.outputs.OCI_GAIA_TENANCY_OCID }}"
+            REGION="af-johannesburg-1"
+            ;;
+          *)
+            echo "Error: Unsupported cloud account name: $CLOUD_ACCOUNT"
+            echo "Supported accounts: HELIOS, ZEUS, POSEIDON, GAIA"
+            exit 1
+            ;;
+        esac
+
+        # Store in GITHUB_OUTPUT so subsequent steps can access them
+        echo "compartment_id=$COMPARTMENT_ID" >> $GITHUB_OUTPUT
+        echo "region=$REGION" >> $GITHUB_OUTPUT
+        echo "user_ocid=$USER_OCID" >> $GITHUB_OUTPUT
+        echo "tenancy_ocid=$TENANCY_OCID" >> $GITHUB_OUTPUT
+
+    # Setup OCI Config File
+    - name: "Setup OCI Config File"
+      shell: bash
+      run: |
+        mkdir -p ~/.oci
+        KEY_PATH=~/.oci/oci_api_key.pem 
+        COMPUTE_PUBLIC_KEY_PATH=~/.oci/oci_compute_public_key.pem
+
+        echo "${{ steps.doppler_oci.outputs.OCI_API_KEY_PRIVATE }}" > $KEY_PATH
+        echo "${{ steps.doppler_oci.outputs.OCI_COMPUTE_KEY_PUBLIC }}" > $COMPUTE_PUBLIC_KEY_PATH
+
+        chmod 600 ~/.oci/oci_api_key.pem
+        chmod 600 ~/.oci/oci_compute_public_key.pem
+
+        echo "[DEFAULT]" > ~/.oci/config
+        echo "user=${{ steps.get_account_config.outputs.user_ocid }}" >> ~/.oci/config
+        echo "fingerprint=${{ steps.doppler_oci.outputs.OCI_API_FINGERPRINT }}" >> ~/.oci/config
+        echo "key_file=$KEY_PATH" >> ~/.oci/config
+        echo "tenancy=${{ steps.get_account_config.outputs.tenancy_ocid }}" >> ~/.oci/config
+        echo "region=${{ steps.get_account_config.outputs.region }}" >> ~/.oci/config
+
+        chmod 600 ~/.oci/config
+
+    # Install OCI CLI
+    - name: Install OCI CLI
+      shell: bash
+      run: |
+        echo "Downloading and installing OCI CLI..."   
+        curl -L https://raw.githubusercontent.com/oracle/oci-cli/master/scripts/install/install.sh > install.sh
+        chmod +x install.sh
+        ./install.sh --accept-all-defaults
+        echo "$HOME/bin" >> $GITHUB_PATH
+
+    # Verify OCI CLI installation
+    - name: Verify OCI CLI installation
+      shell: bash
+      run: |
+        oci --version
+    
+    # Install kubectl
+    - name: Install kubectl
+      if: inputs.install_kubectl == 'true'
+      uses: azure/setup-kubectl@v3
+      with:
+          version: "v1.28.0"
+
+    # Generate OKE Kubeconfig
+    - name: Generate OKE Kubeconfig
+      if: inputs.generate_kubeconfig == 'true'
+      shell: bash
+      run: |
+        echo "Generating kubeconfig for cluster..."
+        mkdir -p $HOME/.kube
+
+        oci ce cluster create-kubeconfig \
+            --cluster-id ${{ inputs.cluster_id }} \
+            --file $HOME/.kube/config \
+            --region ${{ steps.get_account_config.outputs.region }} \
+            --token-version 2.0.0
+
+        echo "✓ Kubeconfig generated successfully."
+
+        echo "Updating server URL to localhost..."
+        yq eval '.clusters[0].cluster.server = "https://127.0.0.1:6443"' -i $HOME/.kube/config
+
+        echo "Setting up kubeconfig permissions..."
+        oci setup repair-file-permissions --file /home/runner/.oci/config
+
+    # Setup SSH Keys
+    - name: "Setup SSH Keys"
+      if: inputs.setup_ssh_keys == 'true'
+      shell: bash
+      run: |
+        mkdir -p ~/.oci
+        COMPUTE_PRIVATE_KEY_PATH=~/.oci/oci_compute_private_key.pem
+
+        echo "${{ steps.doppler_oci.outputs.OCI_COMPUTE_KEY_PRIVATE }}" > $COMPUTE_PRIVATE_KEY_PATH
+
+        chmod 600 ~/.oci/oci_compute_private_key.pem
