@@ -32,6 +32,9 @@ jobs:
         name: Find The OKE Cluster ID and Private IP
         runs-on: [ubuntu-latest]
         environment: production
+        outputs:
+            cluster_id: ${{ steps.find-cluster.outputs.cluster_id }}
+            cluster_private_ip: ${{ steps.find-cluster.outputs.cluster_private_ip }}
 
         env:
             DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}

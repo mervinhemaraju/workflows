@@ -38,6 +38,9 @@ jobs:
         name: Retrieve OCI Session ID
         runs-on: [ubuntu-latest]
         environment: production
+        outputs:
+            session_id: ${{ steps.get_bastion_session_id.outputs.session_id }}
+            ssh_command: ${{ steps.get_session_details.outputs.ssh_command }}
 
         env:
             DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
