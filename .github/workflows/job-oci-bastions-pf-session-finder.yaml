@@ -19,12 +19,6 @@ on:
                 type: string
                 default: "6443"
 
-            target_cloud_region:
-                description: "Target OCI Cloud Region (e.g., af-johannesburg-1)"
-                required: false
-                type: string
-                default: "af-johannesburg-1"
-
         outputs:
             session_id:
                 description: "Bastion session ID"
