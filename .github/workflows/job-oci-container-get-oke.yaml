@@ -37,8 +37,11 @@ jobs:
             DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
 
         steps:
-            # Setup OCI
-            - name: "Setup OCI"
+            - name: Checkout repository
+              uses: actions/checkout@v4
+
+            # This composite action sets up OCI CLI and creates outputs
+            - name: Setup OCI Tools
               id: setup_oci
               uses: mervinhemaraju/workflows/.github/actions/oci-setup@feature/setup
               with:
