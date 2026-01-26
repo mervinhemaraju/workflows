@@ -59,6 +59,7 @@ jobs:
                       --lifecycle-state ACTIVE \
                       --all \
                       --query "data[?name=='${{ inputs.oke_cluster_name }}'] | [0]" \
+                      --profile "OCI-${{ inputs.cloud_account_name }}" \
                       --output json)
 
                   if [ -z "$CLUSTER_DATA" ] || [ "$CLUSTER_DATA" == "null" ]; then
